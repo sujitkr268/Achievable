@@ -163,12 +163,14 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit},
 	}
 	perks := []hubItem{
-		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms},
-		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals},
 		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout},
 	}
 	if isOwner {
-		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin})
+		perks = append(perks,
+			hubItem{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms},
+			hubItem{"deals", "Student Deals", "Free & discounted tools for students", SubDeals},
+			hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin},
+		)
 	}
 
 	allItems := append(append([]hubItem(nil), community...), perks...)
