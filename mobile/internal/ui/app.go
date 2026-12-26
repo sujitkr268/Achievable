@@ -105,6 +105,14 @@ type App struct {
 	hideUpdBanner  bool
 	miniGame       *MiniGame
 
+	sheetOpen     bool
+	sheetTitle    string
+	sheetSubtitle string
+	sheetCTA      string
+	sheetStart    time.Time
+	sheetBtn      widget.Clickable
+	sheetScrim    widget.Clickable
+
 	hbCancel context.CancelFunc
 }
 
@@ -164,6 +172,21 @@ func (a *App) Toast(msg string) {
 	a.mu.Lock()
 	a.statusToast = msg
 	a.toastUntil = time.Now().Add(4 * time.Second)
+	a.mu.Unlock()
+	a.Invalidate()
+}
+
+// ShowSuccessSheet presents a springy bottom confirmation sheet with a CTA button.
+func (a *App) ShowSuccessSheet(title, subtitle, cta string) {
+	a.mu.Lock()
+	a.sheetOpen = true
+	a.sheetTitle = title
+	a.sheetSubtitle = subtitle
+	if cta == "" {
+		cta = "Done"
+	}
+	a.sheetCTA = cta
+	a.sheetStart = time.Now()
 	a.mu.Unlock()
 	a.Invalidate()
 }
@@ -451,19 +474,27 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 					return a.layoutTopBar(gtx, u)
 				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					const animDur = 220 * time.Millisecond
+					const animDur = 240 * time.Millisecond
 					elapsed := gtx.Now.Sub(a.animStart)
-					var offX int
+					var offX, offY int
 					if !a.animStart.IsZero() && elapsed < animDur {
 						p := easeOutCubic(float32(elapsed) / float32(animDur))
-						dist := gtx.Dp(28)
-						if a.animDir < 0 {
-							dist = -dist
+						if a.sub != SubNone {
+							dist := gtx.Dp(110)
+							if a.animDir < 0 {
+								dist = -gtx.Dp(40)
+							}
+							offY = int(float32(dist) * (1 - p))
+						} else {
+							dist := gtx.Dp(28)
+							if a.animDir < 0 {
+								dist = -dist
+							}
+							offX = int(float32(dist) * (1 - p))
 						}
-						offX = int(float32(dist) * (1 - p))
 						gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
 					}
-					tr := op.Offset(image.Pt(offX, 0)).Push(gtx.Ops)
+					tr := op.Offset(image.Pt(offX, offY)).Push(gtx.Ops)
 					dims := a.layoutBody(gtx)
 					tr.Pop()
 					return dims
@@ -486,6 +517,9 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 					return a.th.Body(gtx, toast)
 				})
 			})
+		}),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return a.layoutSuccessSheet(gtx)
 		}),
 	)
 }
@@ -823,4 +857,77 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 			)
 		})
 	})
+}
+
+func (a *App) layoutSuccessSheet(gtx layout.Context) layout.Dimensions {
+	a.mu.Lock()
+	open := a.sheetOpen
+	title := a.sheetTitle
+	subtitle := a.sheetSubtitle
+	cta := a.sheetCTA
+	start := a.sheetStart
+	a.mu.Unlock()
+
+	if !open {
+		return layout.Dimensions{}
+	}
+
+	if a.sheetBtn.Clicked(gtx) || a.sheetScrim.Clicked(gtx) {
+		a.mu.Lock()
+		a.sheetOpen = false
+		a.mu.Unlock()
+		a.Invalidate()
+		return layout.Dimensions{}
+	}
+
+	const sheetDur = 280 * time.Millisecond
+	elapsed := gtx.Now.Sub(start)
+	p := float32(1)
+	if !start.IsZero() && elapsed < sheetDur {
+		p = easeOutCubic(float32(elapsed) / float32(sheetDur))
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+	}
+
+	scrimAlpha := uint8(150 * p)
+	gtx.Constraints.Min = gtx.Constraints.Max
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return a.sheetScrim.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				paint.FillShape(gtx.Ops, color.NRGBA{R: 0, G: 0, B: 0, A: scrimAlpha}, clipRect(gtx.Constraints.Max))
+				return layout.Dimensions{Size: gtx.Constraints.Max}
+			})
+		}),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			return layout.S.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				offY := int(float32(gtx.Dp(260)) * (1 - p))
+				tr := op.Offset(image.Pt(0, offY)).Push(gtx.Ops)
+				defer tr.Pop()
+
+				return layout.Inset{Left: 12, Right: 12, Bottom: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return a.th.CardBg(gtx, 28, a.th.P.Surface, a.th.P.Line, func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Top: 12, Bottom: 10, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.Pill(gtx, "SUCCESS", a.th.P.SuccessSoft, a.th.P.Success)
+								}),
+								layout.Rigid(layout.Spacer{Height: 14}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.H1(gtx, title)
+								}),
+								layout.Rigid(layout.Spacer{Height: 6}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.Muted(gtx, subtitle)
+								}),
+								layout.Rigid(layout.Spacer{Height: 20}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.PrimaryBtn(gtx, &a.sheetBtn, cta)
+								}),
+							)
+						})
+					})
+				})
+			})
+		}),
+	)
 }

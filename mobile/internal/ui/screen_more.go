@@ -663,7 +663,7 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 			m.subTitleEd.SetText("")
 			m.subURLEd.SetText("")
 			m.subNoteEd.SetText("")
-			m.app.Toast("Submitted for review!")
+			m.app.ShowSuccessSheet("Submitted for Review!", "Your resource is queued for owner approval.", "Done")
 			m.app.explore.LoadSubmissions()
 		}()
 	}
@@ -677,7 +677,7 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 				return
 			}
 			m.fbMsgEd.SetText("")
-			m.app.Toast("Feedback sent! Thank you.")
+			m.app.ShowSuccessSheet("Feedback Sent!", "Thanks for helping us improve CampusHive.", "Back to App")
 		}()
 	}
 

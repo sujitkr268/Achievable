@@ -178,7 +178,7 @@ func (c *CampusScreen) submitVerify() {
 			c.verifyErr = err.Error()
 		} else {
 			c.userRecord = rec
-			c.app.Toast("Campus Hub unlocked!")
+			c.app.ShowSuccessSheet("Campus Hub Unlocked!", "Your HIT roll number is now verified.", "Continue")
 		}
 		c.mu.Unlock()
 		c.app.Invalidate()
@@ -234,7 +234,7 @@ func (c *CampusScreen) addPyq() {
 		c.addCodeEd.SetText("")
 		c.addSubjEd.SetText("")
 		c.addURLEd.SetText("")
-		c.app.Toast("PYQ added!")
+		c.app.ShowSuccessSheet("PYQ Added!", "Thanks for contributing to the HIT archive.", "Done")
 		c.app.Invalidate()
 	}()
 }
