@@ -924,7 +924,7 @@ func (a *App) layoutSuccessSheet(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Top: 12, Bottom: 10, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return a.th.Pill(gtx, "SUCCESS", a.th.P.SuccessSoft, a.th.P.Success)
+									return a.th.Badge(gtx, "SUCCESS", a.th.P.SuccessSoft, a.th.P.Success)
 								}),
 								layout.Rigid(layout.Spacer{Height: 14}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
