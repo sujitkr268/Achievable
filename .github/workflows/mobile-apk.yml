@@ -1,0 +1,61 @@
+name: Mobile Android APK
+
+on:
+  push:
+    branches: [mobile-improvements]
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile-apk.yml"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: mobile/go.mod
+          cache-dependency-path: mobile/go.sum
+
+      - name: Run Go tests and build
+        run: |
+          go test -count=1 ./...
+          go build ./...
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build-tools and NDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
+
+      - name: Build CampusHive.apk (arm64)
+        env:
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}/ndk/26.3.11579264
+        run: |
+          go install gioui.org/cmd/gogio@latest
+          "$(go env GOPATH)/bin/gogio" -target android -arch arm64 -o CampusHive.apk ./cmd/CampusHive
+
+      - name: Upload CampusHive.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CampusHive-arm64-apk
+          path: mobile/CampusHive.apk
+          retention-days: 14
