@@ -27,6 +27,11 @@ jobs:
           go-version-file: mobile/go.mod
           cache-dependency-path: mobile/go.sum
 
+      - name: Install Gio Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libgles2-mesa-dev libegl1-mesa-dev libvulkan-dev libxcursor-dev libxfixes-dev
+
       - name: Run Go tests and build
         run: |
           go test -count=1 ./...
