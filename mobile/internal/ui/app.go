@@ -314,6 +314,13 @@ func (a *App) pushHistory() {
 }
 
 func (a *App) GoBack() bool {
+	a.mu.Lock()
+	if a.sheetOpen {
+		a.sheetOpen = false
+		a.mu.Unlock()
+		return true
+	}
+	a.mu.Unlock()
 	if a.login != nil && a.login.showMenu {
 		a.login.showMenu = false
 		return true
@@ -686,8 +693,12 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 	labels := [5]string{"Explore", "Paths", "Campus", "Hacks", "More"}
 	return layout.Inset{Bottom: 14, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		if maxW := gtx.Dp(480); gtx.Constraints.Max.X > maxW {
+			gtx.Constraints.Max.X = maxW
+		}
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Background{}.Layout(gtx,
+		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
 				fillBox(gtx, gtx.Constraints.Min, 28, a.th.P.Surface)
 				strokeBox(gtx, gtx.Constraints.Min, 28, hairlineBorder(a.th.P.Line), 1)
@@ -760,6 +771,7 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 				})
 			},
 		)
+		})
 	})
 }
 
@@ -905,6 +917,9 @@ func (a *App) layoutSuccessSheet(gtx layout.Context) layout.Dimensions {
 				defer tr.Pop()
 
 				return layout.Inset{Left: 12, Right: 12, Bottom: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					if maxW := gtx.Dp(480); gtx.Constraints.Max.X > maxW {
+						gtx.Constraints.Max.X = maxW
+					}
 					return a.th.CardBg(gtx, 28, a.th.P.Surface, a.th.P.Line, func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Top: 12, Bottom: 10, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
