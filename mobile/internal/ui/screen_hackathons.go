@@ -19,6 +19,8 @@ type HackathonsScreen struct {
 
 	mu       sync.Mutex
 	live     bool
+	loading  bool
+	loadErr  string
 	hacks    []api.Hackathon
 	syncedAt string
 
@@ -36,6 +38,17 @@ func NewHackathonsScreen(a *App) *HackathonsScreen {
 	initial := a.store.Get().CachedHackathons
 	if len(initial) == 0 {
 		initial = append([]api.Hackathon(nil), data.StaticHackathons...)
+	} else {
+		// Upgrade any cached fallback entries that still hold generic portal URLs.
+		byID := make(map[string]string, len(data.StaticHackathons))
+		for _, s := range data.StaticHackathons {
+			byID[s.ID] = s.URL
+		}
+		for i := range initial {
+			if updated, ok := byID[initial[i].ID]; ok {
+				initial[i].URL = updated
+			}
+		}
 	}
 	return &HackathonsScreen{
 		app:     a,
@@ -47,9 +60,24 @@ func NewHackathonsScreen(a *App) *HackathonsScreen {
 }
 
 func (h *HackathonsScreen) LoadLive() {
+	h.mu.Lock()
+	if h.loading {
+		h.mu.Unlock()
+		return
+	}
+	h.loading = true
+	h.loadErr = ""
+	h.mu.Unlock()
+	h.app.Invalidate()
+
 	go func() {
 		res, err := h.app.client.ListHackathons()
 		if err != nil {
+			h.mu.Lock()
+			h.loading = false
+			h.loadErr = "Offline or waking server — showing cached events"
+			h.mu.Unlock()
+			h.app.Invalidate()
 			return
 		}
 		seen := make(map[string]bool)
@@ -70,6 +98,8 @@ func (h *HackathonsScreen) LoadLive() {
 		}
 		h.mu.Lock()
 		h.live = res.Live
+		h.loading = false
+		h.loadErr = ""
 		h.hacks = merged
 		h.syncedAt = res.SyncedAt
 		h.mu.Unlock()
@@ -95,6 +125,8 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	h.mu.Lock()
 	all := append([]api.Hackathon(nil), h.hacks...)
 	isLive := h.live
+	isLoading := h.loading
+	loadErr := h.loadErr
 	h.mu.Unlock()
 
 	var filtered []api.Hackathon
@@ -123,7 +155,11 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				sub := fmt.Sprintf("%d events", len(filtered))
-				if isLive {
+				if isLoading {
+					sub += " · Syncing live feed..."
+				} else if loadErr != "" {
+					sub += " · " + loadErr
+				} else if isLive {
 					sub += " · Live Devfolio/Unstop/Devpost feed"
 				}
 				endedLbl := "Show Ended"

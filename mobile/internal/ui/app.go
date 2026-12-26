@@ -134,6 +134,8 @@ func NewApp(w *app.Window) *App {
 		app.StatusColor(a.th.P.Surface),
 		app.NavigationColor(a.th.P.Surface),
 	)
+	// Pre-warm the Render backend on launch so cold starts finish sooner.
+	go func() { _, _ = cl.Health() }()
 	a.checkSession()
 	a.updater.StartChecks()
 	return a
